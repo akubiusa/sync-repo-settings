@@ -45,8 +45,8 @@ Applies repository settings based on a config file.
 
 Options:
   -n, --dry-run       Do not apply anything; show what would be applied
-  -t, --target OWNER  Process only the given owner
-  -r, --repo REPO     Process only the given repository (owner/repo format)
+  -t, --target OWNER  Process only the given owner, with the config block that lists it
+  -r, --repo REPO     Process only the given repository (owner/repo format), with the config block that lists its owner
   -v, --verbose       Print verbose logs
   -m, --markdown      Output in Markdown format (for PR comments)
   -h, --help          Show this help
@@ -1100,20 +1100,97 @@ if [ ! -f "$CONFIG_FILE" ]; then
 fi
 
 CONFIG=$(cat "$CONFIG_FILE")
-DEFAULTS=$(echo "$CONFIG" | jq '.defaults // {}')
-RULES=$(echo "$CONFIG" | jq '.rules // []')
+if ! json_error=$(echo "$CONFIG" | jq -s 'if length == 1 then empty else error("expected exactly one JSON value, found \(length)") end' 2>&1); then
+  log "Error: Invalid JSON in config file: $CONFIG_FILE ($json_error)"
+  exit 1
+fi
 
+BLOCKS=$(echo "$CONFIG" | jq -c 'if type == "array" then . else [.] end')
+BLOCK_COUNT=$(echo "$BLOCKS" | jq 'length')
+
+if [ "$BLOCK_COUNT" -eq 0 ]; then
+  log "Error: Config file has no blocks: $CONFIG_FILE"
+  exit 1
+fi
+
+invalid_block=$(echo "$BLOCKS" | jq -r '[to_entries[] | select(.value | type != "object") | .key + 1] | first // empty')
+if [ -n "$invalid_block" ]; then
+  log "Error: Config block $invalid_block must be an object"
+  exit 1
+fi
+
+invalid_block=$(echo "$BLOCKS" | jq -r '
+  [to_entries[]
+    | select(.value.targets != null
+        and ((.value.targets | type) != "array"
+          or any(.value.targets[]; type != "string" or . == "")))
+    | .key + 1] | first // empty')
+if [ -n "$invalid_block" ]; then
+  log "Error: Config block $invalid_block: targets must be an array of non-empty strings"
+  exit 1
+fi
+
+invalid_block=$(echo "$BLOCKS" | jq -r '
+  [to_entries[]
+    | select((.value.defaults != null and (.value.defaults | type) != "object")
+        or (.value.rules != null and (.value.rules | type) != "array"))
+    | .key + 1] | first // empty')
+if [ -n "$invalid_block" ]; then
+  log "Error: Config block $invalid_block: defaults must be an object and rules must be an array"
+  exit 1
+fi
+
+# The same owner in two blocks would make the applicable block ambiguous
+duplicate_owner=$(echo "$BLOCKS" | jq -r '
+  [to_entries[] | .key as $b
+    | (.value.targets // []) | unique_by(ascii_downcase)[]
+    | {owner: ., block: ($b + 1)}]
+  | group_by(.owner | ascii_downcase) | map(select(length > 1)) | first // empty
+  | "\(.[0].owner) (blocks \(map(.block | tostring) | join(", ")))"')
+if [ -n "$duplicate_owner" ]; then
+  log "Error: Owner listed in more than one config block: $duplicate_owner"
+  exit 1
+fi
+
+# OWNERS[i] is processed with the defaults and rules of block OWNER_BLOCK[i] (0-based)
+OWNERS=()
+OWNER_BLOCK=()
+selected_owner=""
 if [ -n "$TARGET_REPO" ]; then
-  TARGETS=("${TARGET_REPO%%/*}")
+  selected_owner="${TARGET_REPO%%/*}"
   TARGET_REPO_NAME="${TARGET_REPO##*/}"
 elif [ -n "$TARGET_OWNER" ]; then
-  TARGETS=("$TARGET_OWNER")
+  selected_owner="$TARGET_OWNER"
+fi
+
+if [ -n "$selected_owner" ]; then
+  block_index=$(echo "$BLOCKS" | jq -r --arg owner "$selected_owner" '
+    to_entries
+    | map(select(any((.value.targets // [])[]; ascii_downcase == ($owner | ascii_downcase))))
+    | first | .key // empty')
+  if [ -z "$block_index" ]; then
+    if [ "$BLOCK_COUNT" -gt 1 ]; then
+      log "Error: Owner is not listed in any of the $BLOCK_COUNT config blocks: $selected_owner"
+      exit 1
+    fi
+    block_index=0
+  fi
+  OWNERS=("$selected_owner")
+  OWNER_BLOCK=("$block_index")
 else
-  readarray -t TARGETS < <(echo "$CONFIG" | jq -r '.targets[]')
+  while IFS=$'\t' read -r block_index owner; do
+    OWNERS+=("$owner")
+    OWNER_BLOCK+=("$block_index")
+  done < <(echo "$BLOCKS" | jq -r 'to_entries[] | .key as $b | (.value.targets // [])[] | "\($b)\t\(.)"')
+fi
+
+if [ ${#OWNERS[@]} -eq 0 ]; then
+  log "Error: No owner to process (no targets in $CONFIG_FILE)"
+  exit 1
 fi
 
 log "Config file: $CONFIG_FILE"
-log "Targets: ${TARGETS[*]}"
+log "Targets: ${OWNERS[*]}"
 if [ "$DRY_RUN" = true ]; then
   log "Mode: dry-run"
 fi
@@ -1124,7 +1201,11 @@ if [ "$OUTPUT_FORMAT" = "markdown" ]; then
   md_log ""
 fi
 
-for owner in "${TARGETS[@]}"; do
+for owner_index in "${!OWNERS[@]}"; do
+  owner="${OWNERS[$owner_index]}"
+  DEFAULTS=$(echo "$BLOCKS" | jq -c --argjson i "${OWNER_BLOCK[$owner_index]}" '.[$i].defaults // {}')
+  RULES=$(echo "$BLOCKS" | jq -c --argjson i "${OWNER_BLOCK[$owner_index]}" '.[$i].rules // []')
+
   log "=== $owner ==="
   md_log "### $owner"
   md_log ""

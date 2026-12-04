@@ -1,210 +1,331 @@
-{
-  "targets": ["tomacheese", "book000"],
-
-  "defaults": {
-    "repo_settings": {
-      "mode": "upsert",
-      "values": {
-        "allow_squash_merge": true,
-        "allow_merge_commit": false,
-        "allow_rebase_merge": false,
-        "squash_merge_commit_title": "PR_TITLE",
-        "squash_merge_commit_message": "COMMIT_MESSAGES",
-        "allow_update_branch": true,
-        "allow_auto_merge": true,
-        "delete_branch_on_merge": true
-      }
-    },
-
-    "workflow_permissions": {
-      "mode": "upsert",
-      "values": {
-        "default_workflow_permissions": "write",
-        "can_approve_pull_request_reviews": true
-      }
-    },
-
-    "actions_variables": {
-      "mode": "upsert",
-      "values": {
-        "COPILOT_AGENT_FIREWALL_ENABLED": "false"
-      }
-    },
-
-    "actions_policies": {
-      "mode": "insert",
-      "values": [
-        {
-          "name": "Allow all Actions events",
-          "enforcement": "active",
-          "rules": [
-            {
-              "type": "restrict_action_events",
-              "parameters": {
-                "allowed_events": [
-                  "branch_protection_rule",
-                  "check_run",
-                  "check_suite",
-                  "create",
-                  "delete",
-                  "deployment",
-                  "deployment_status",
-                  "discussion",
-                  "discussion_comment",
-                  "fork",
-                  "gollum",
-                  "image_version",
-                  "issue_comment",
-                  "issues",
-                  "label",
-                  "merge_group",
-                  "milestone",
-                  "page_build",
-                  "project",
-                  "project_card",
-                  "project_column",
-                  "public",
-                  "pull_request",
-                  "pull_request_review",
-                  "pull_request_review_comment",
-                  "pull_request_target",
-                  "push",
-                  "registry_package",
-                  "release",
-                  "repository_dispatch",
-                  "schedule",
-                  "status",
-                  "watch",
-                  "workflow_call",
-                  "workflow_dispatch",
-                  "workflow_run"
-                ]
-              }
-            }
-          ]
+[
+  {
+    "targets": [
+      "tomacheese",
+      "book000"
+    ],
+    "defaults": {
+      "repo_settings": {
+        "mode": "upsert",
+        "values": {
+          "allow_squash_merge": true,
+          "allow_merge_commit": false,
+          "allow_rebase_merge": false,
+          "squash_merge_commit_title": "PR_TITLE",
+          "squash_merge_commit_message": "COMMIT_MESSAGES",
+          "allow_update_branch": true,
+          "allow_auto_merge": true,
+          "delete_branch_on_merge": true
         }
-      ]
-    },
-
-    "rulesets": {
-      "mode": "upsert",
-      "create_if_missing": true,
-      "template": {
-        "name": "master",
-        "target": "branch",
-        "enforcement": "active",
-        "conditions": {
-          "ref_name": {
-            "exclude": [],
-            "include": ["~DEFAULT_BRANCH"]
+      },
+      "workflow_permissions": {
+        "mode": "upsert",
+        "values": {
+          "default_workflow_permissions": "write",
+          "can_approve_pull_request_reviews": true
+        }
+      },
+      "actions_variables": {
+        "mode": "upsert",
+        "values": {
+          "COPILOT_AGENT_FIREWALL_ENABLED": "false"
+        }
+      },
+      "actions_policies": {
+        "mode": "insert",
+        "values": [
+          {
+            "name": "Allow all Actions events",
+            "enforcement": "active",
+            "rules": [
+              {
+                "type": "restrict_action_events",
+                "parameters": {
+                  "allowed_events": [
+                    "branch_protection_rule",
+                    "check_run",
+                    "check_suite",
+                    "create",
+                    "delete",
+                    "deployment",
+                    "deployment_status",
+                    "discussion",
+                    "discussion_comment",
+                    "fork",
+                    "gollum",
+                    "image_version",
+                    "issue_comment",
+                    "issues",
+                    "label",
+                    "merge_group",
+                    "milestone",
+                    "page_build",
+                    "project",
+                    "project_card",
+                    "project_column",
+                    "public",
+                    "pull_request",
+                    "pull_request_review",
+                    "pull_request_review_comment",
+                    "pull_request_target",
+                    "push",
+                    "registry_package",
+                    "release",
+                    "repository_dispatch",
+                    "schedule",
+                    "status",
+                    "watch",
+                    "workflow_call",
+                    "workflow_dispatch",
+                    "workflow_run"
+                  ]
+                }
+              }
+            ]
           }
-        },
-        "rules": {
-          "deletion": true,
-          "non_fast_forward": true,
-          "pull_request": {
-            "required_approving_review_count": 1,
-            "dismiss_stale_reviews_on_push": true,
-            "require_code_owner_review": false,
-            "require_last_push_approval": false,
-            "required_review_thread_resolution": true,
-            "allowed_merge_methods": ["squash"]
+        ]
+      },
+      "rulesets": {
+        "mode": "upsert",
+        "create_if_missing": true,
+        "template": {
+          "name": "master",
+          "target": "branch",
+          "enforcement": "active",
+          "conditions": {
+            "ref_name": {
+              "exclude": [],
+              "include": [
+                "~DEFAULT_BRANCH"
+              ]
+            }
           },
-          "required_status_checks": {
-            "strict_required_status_checks_policy": false,
-            "do_not_enforce_on_create": true,
-            "detection": "auto",
-            "exclude_patterns": ["reviewer", "labeler"],
-            "prefer_finished_jobs": true
+          "rules": {
+            "deletion": true,
+            "non_fast_forward": true,
+            "pull_request": {
+              "required_approving_review_count": 1,
+              "dismiss_stale_reviews_on_push": true,
+              "require_code_owner_review": false,
+              "require_last_push_approval": false,
+              "required_review_thread_resolution": true,
+              "allowed_merge_methods": [
+                "squash"
+              ]
+            },
+            "required_status_checks": {
+              "strict_required_status_checks_policy": false,
+              "do_not_enforce_on_create": true,
+              "detection": "auto",
+              "exclude_patterns": [
+                "reviewer",
+                "labeler"
+              ],
+              "prefer_finished_jobs": true
+            },
+            "copilot_code_review": {
+              "review_on_push": false,
+              "review_draft_pull_requests": true
+            }
+          },
+          "bypass_actors": []
+        }
+      },
+      "copilot_code_review": {
+        "mode": "upsert",
+        "values": {
+          "review_on_push": false,
+          "review_draft_pull_requests": true
+        }
+      }
+    },
+    "rules": [
+      {
+        "name": "Archived repositories",
+        "filter": {
+          "is_archived": true
+        },
+        "settings": {
+          "_all": {
+            "mode": "skip"
+          }
+        }
+      },
+      {
+        "name": "Forked repositories",
+        "filter": {
+          "is_fork": true
+        },
+        "settings": {
+          "repo_settings": {
+            "mode": "skip"
+          },
+          "workflow_permissions": {
+            "mode": "skip"
+          },
+          "actions_variables": {
+            "mode": "skip"
+          },
+          "actions_policies": {
+            "mode": "skip"
+          },
+          "rulesets": {
+            "mode": "skip"
           },
           "copilot_code_review": {
-            "review_on_push": false,
-            "review_draft_pull_requests": true
+            "mode": "skip"
           }
+        }
+      },
+      {
+        "name": "Repositories without a PR workflow",
+        "filter": {
+          "has_pr_workflow": false
         },
-        "bypass_actors": []
+        "settings": {
+          "rulesets": {
+            "mode": "upsert",
+            "create_if_missing": false
+          }
+        }
+      },
+      {
+        "name": ".github repository",
+        "filter": {
+          "name_pattern": "^\\.github$"
+        },
+        "settings": {
+          "rulesets": {
+            "mode": "skip"
+          }
+        }
+      },
+      {
+        "name": "pixivts: allow merge commit (release flow)",
+        "filter": {
+          "name_pattern": "^pixivts$"
+        },
+        "settings": {
+          "repo_settings": {
+            "values": {
+              "allow_merge_commit": true
+            }
+          }
+        }
+      },
+      {
+        "name": "claude-code-jsonl-parser: allow merge commit (release flow)",
+        "filter": {
+          "name_pattern": "^claude-code-jsonl-parser$"
+        },
+        "settings": {
+          "repo_settings": {
+            "values": {
+              "allow_merge_commit": true
+            }
+          }
+        }
       }
-    },
-
-    "copilot_code_review": {
-      "mode": "upsert",
-      "values": {
-        "review_on_push": false,
-        "review_draft_pull_requests": true
-      }
-    }
+    ]
   },
-
-  "rules": [
-    {
-      "name": "Archived repositories",
-      "filter": {
-        "is_archived": true
-      },
-      "settings": {
-        "_all": { "mode": "skip" }
+  {
+    "targets": [
+      "jaoafa"
+    ],
+    "defaults": {
+      "actions_policies": {
+        "mode": "insert",
+        "values": [
+          {
+            "name": "Allow all Actions events",
+            "enforcement": "active",
+            "rules": [
+              {
+                "type": "restrict_action_events",
+                "parameters": {
+                  "allowed_events": [
+                    "branch_protection_rule",
+                    "check_run",
+                    "check_suite",
+                    "create",
+                    "delete",
+                    "deployment",
+                    "deployment_status",
+                    "discussion",
+                    "discussion_comment",
+                    "fork",
+                    "gollum",
+                    "image_version",
+                    "issue_comment",
+                    "issues",
+                    "label",
+                    "merge_group",
+                    "milestone",
+                    "page_build",
+                    "project",
+                    "project_card",
+                    "project_column",
+                    "public",
+                    "pull_request",
+                    "pull_request_review",
+                    "pull_request_review_comment",
+                    "pull_request_target",
+                    "push",
+                    "registry_package",
+                    "release",
+                    "repository_dispatch",
+                    "schedule",
+                    "status",
+                    "watch",
+                    "workflow_call",
+                    "workflow_dispatch",
+                    "workflow_run"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       }
     },
-    {
-      "name": "Forked repositories",
-      "filter": {
-        "is_fork": true
-      },
-      "settings": {
-        "repo_settings": { "mode": "skip" },
-        "workflow_permissions": { "mode": "skip" },
-        "actions_variables": { "mode": "skip" },
-        "actions_policies": { "mode": "skip" },
-        "rulesets": { "mode": "skip" },
-        "copilot_code_review": { "mode": "skip" }
-      }
-    },
-    {
-      "name": "Repositories without a PR workflow",
-      "filter": {
-        "has_pr_workflow": false
-      },
-      "settings": {
-        "rulesets": {
-          "mode": "upsert",
-          "create_if_missing": false
+    "rules": [
+      {
+        "name": "Archived repositories",
+        "filter": {
+          "is_archived": true
+        },
+        "settings": {
+          "_all": {
+            "mode": "skip"
+          }
         }
-      }
-    },
-    {
-      "name": ".github repository",
-      "filter": {
-        "name_pattern": "^\\.github$"
       },
-      "settings": {
-        "rulesets": { "mode": "skip" }
-      }
-    },
-    {
-      "name": "pixivts: allow merge commit (release flow)",
-      "filter": {
-        "name_pattern": "^pixivts$"
-      },
-      "settings": {
-        "repo_settings": {
-          "values": {
-            "allow_merge_commit": true
+      {
+        "name": "Forked repositories",
+        "filter": {
+          "is_fork": true
+        },
+        "settings": {
+          "repo_settings": {
+            "mode": "skip"
+          },
+          "workflow_permissions": {
+            "mode": "skip"
+          },
+          "actions_variables": {
+            "mode": "skip"
+          },
+          "actions_policies": {
+            "mode": "skip"
+          },
+          "rulesets": {
+            "mode": "skip"
+          },
+          "copilot_code_review": {
+            "mode": "skip"
           }
         }
       }
-    },
-    {
-      "name": "claude-code-jsonl-parser: allow merge commit (release flow)",
-      "filter": {
-        "name_pattern": "^claude-code-jsonl-parser$"
-      },
-      "settings": {
-        "repo_settings": {
-          "values": {
-            "allow_merge_commit": true
-          }
-        }
-      }
-    }
-  ]
-}
+    ]
+  }
+]

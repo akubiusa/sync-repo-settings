@@ -17,7 +17,7 @@ For every repository of every target owner, the following are managed (each can 
 | `rulesets` | Creates a branch ruleset from a template, and reconciles its configured rules, enforcement, conditions and bypass actors | `POST`/`PUT /repos/{owner}/{repo}/rulesets` |
 | `copilot_code_review` | The `copilot_code_review` rule of every existing ruleset of the repository | `PUT /repos/{owner}/{repo}/rulesets/{id}` |
 
-The shipped defaults (squash-merge-only repository settings, workflow permissions, the `COPILOT_AGENT_FIREWALL_ENABLED` variable, the `Allow all Actions events` policy, a `master` ruleset template) and the per-repository `rules` (skipping archived repositories and forks, exceptions for individual repositories) are defined in [`config.json`](config.json), which is the source of truth.
+The shipped defaults of the first block (squash-merge-only repository settings, workflow permissions, the `COPILOT_AGENT_FIREWALL_ENABLED` variable, the `Allow all Actions events` policy, a `master` ruleset template) and its per-repository `rules` (skipping archived repositories and forks, exceptions for individual repositories) are defined in [`config.json`](config.json), which is the source of truth. The second block manages only `actions_policies`, for the owner `jaoafa`.
 
 ## Prerequisites
 
@@ -41,8 +41,8 @@ The shipped defaults (squash-merge-only repository settings, workflow permission
 | Option | Description |
 |---|---|
 | `-n`, `--dry-run` | Do not apply anything; log what would be applied. Read-only API calls are still made. |
-| `-t`, `--target OWNER` | Process only this owner instead of the `targets` in the config. |
-| `-r`, `--repo OWNER/REPO` | Process only this repository. Takes precedence over `--target`. |
+| `-t`, `--target OWNER` | Process only this owner instead of the `targets` in the config, with the settings of the [block](#configuration) that lists it. An owner that no block lists is accepted only when the config has a single block. |
+| `-r`, `--repo OWNER/REPO` | Process only this repository, with the settings of the block that lists its owner (same rule as `--target`). Takes precedence over `--target`. |
 | `-v`, `--verbose` | Print `[DEBUG]` lines (matched rules, skipped or unchanged settings). |
 | `-m`, `--markdown` | Print a Markdown summary of the planned changes to stdout. Changes are only listed together with `--dry-run`. |
 | `-h`, `--help` | Show usage. |
@@ -50,11 +50,11 @@ The shipped defaults (squash-merge-only repository settings, workflow permission
 
 Progress and errors go to stderr; stdout carries only the Markdown output. A failing `repo_settings` or `workflow_permissions` API call, a ruleset creation that fails with anything other than HTTP 403, and failures of Actions variables, Actions policies, ruleset updates and Copilot review are logged and skipped, and the run continues with the next section and repository. The exit status stays 0 in these cases.
 
-Run `bash tests/all-skip.sh` to check that `_all` rules preserve skipped settings using a stubbed GitHub CLI.
+Run `bash tests/all-skip.sh` to check that `_all` rules preserve skipped settings, and `bash tests/blocks.sh` to check the handling of config blocks, both using a stubbed GitHub CLI.
 
 ## Configuration
 
-`config.json` has three top-level keys.
+`config.json` holds one or more blocks. A block has three keys.
 
 ```jsonc
 {
@@ -63,6 +63,21 @@ Run `bash tests/all-skip.sh` to check that `_all` rules preserve skipped setting
   "rules": [ { "name": "...", "filter": { ... }, "settings": { ... } } ]
 }
 ```
+
+The top level is either one block object, as above, or an array of block objects. The shipped file is an array of two blocks, so that an owner that should only get some of the settings can have its own `defaults` and `rules`:
+
+```jsonc
+[
+  { "targets": ["tomacheese", "book000"], "defaults": { ... }, "rules": [ ... ] },
+  { "targets": ["jaoafa"], "defaults": { "actions_policies": { ... } }, "rules": [ ... ] }
+]
+```
+
+- An owner is processed with the `defaults` and `rules` of the block that lists it, and nothing is shared between blocks. Settings that a block does not configure are skipped (see [Settings](#settings)).
+- Owners are processed in the order of the blocks and of their `targets`.
+- An owner that appears in more than one block (names are compared case-insensitively) is an error that stops the run before any API call.
+- `--target` and `--repo` use the block that lists the owner. An owner that no block lists is accepted only when the config has a single block; with several blocks it is an error.
+- A run with no owner to process (for example an empty `targets`) is an error.
 
 ### Modes
 
@@ -80,7 +95,7 @@ A setting key that is absent from the effective settings of a repository (`defau
 - `workflow_permissions.values`: `default_workflow_permissions` (`read` or `write`) and `can_approve_pull_request_reviews`.
 - `actions_variables.values`: variable name to value.
 - `actions_policies.values`: an array of policy objects (`name`, `enforcement`, `rules`) sent to the create-policy API as they are. The shipped default is one policy, `Allow all Actions events`, with `enforcement: active`, no `conditions` (it targets every workflow) and one `restrict_action_events` rule that lists every supported event. Only repository-level policies are read (`has_parents=false`). With `insert` (the default) nothing is created when the repository already has any policy. With `upsert`, a policy is matched by its `name`; it is created when missing and updated (`PUT`) when its `enforcement` or `rules` differ, and policies with other names are never touched. Nothing is created or updated when the existing policies cannot be listed. A rule that sets `values` replaces the whole array. Organization-level policies and actor restrictions are not managed.
-  - **Maintenance:** `allowed_events` is hard-coded in [`config.json`](config.json) and is not computed from the workflows. An event missing from the list is blocked for every workflow of the repository, so extend the list whenever GitHub adds a new event to the [Actions policies REST API](https://docs.github.com/en/rest/actions/policies).
+  - **Maintenance:** `allowed_events` is hard-coded in [`config.json`](config.json), once in each of the two blocks, and is not computed from the workflows. An event missing from the list is blocked for every workflow of the repository, so extend the list in both blocks whenever GitHub adds a new event to the [Actions policies REST API](https://docs.github.com/en/rest/actions/policies).
 - `rulesets`: `create_if_missing` (default `true`) and `template`. The script matches a repository-owned ruleset by template `name` and `target`; inherited and differently named rulesets do not count as matches. If multiple owned rulesets match, synchronization is skipped. A missing match is created only when `create_if_missing` is true and at least one status check was detected. In `upsert` mode, the template controls enforcement, conditions, deletion and non-fast-forward rules, and the configured pull request, status check and Copilot parameters. Unconfigured parameters and unrelated rules are preserved. Detected status checks replace existing checks only when detection yields at least one check. Configured bypass actors are added or updated while other existing actors are preserved. The admin bypass actor is always added or set to `pull_request` (`OrganizationAdmin` for an organization, `RepositoryRole` with `actor_id` 5 for a user). `insert` leaves a matching ruleset unchanged.
 - `required_status_checks` template options: `detection` (`auto`), `exclude_patterns` (case-insensitive regular expressions matched against workflow and job names), `prefer_finished_jobs`, plus any ruleset parameter such as `strict_required_status_checks_policy`.
 - `copilot_code_review.values`: `review_on_push` and `review_draft_pull_requests`, applied to every ruleset of the repository (a missing rule is added).
